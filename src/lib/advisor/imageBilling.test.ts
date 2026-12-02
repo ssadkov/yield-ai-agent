@@ -129,7 +129,7 @@ test("a ledger write failure does not break the response", async () => {
 
 test("the chat shows the proxy's refusals as written", () => {
   const body = (error: string) => JSON.stringify({ error });
-  assert.equal(refusalMessage(401, body(IMAGE_SIGN_IN_REQUIRED), "Picture"), "Connect a Solana wallet and sign once to create pictures.");
+  assert.equal(refusalMessage(401, body(IMAGE_SIGN_IN_REQUIRED), "Picture"), "Connect a wallet (Aptos or Solana) and sign once to create pictures.");
   assert.equal(refusalMessage(402, body(IMAGE_OUT_OF_CREDITS), "Picture"), "A picture costs $0.012. Top up AI credits to continue.");
   assert.equal(refusalMessage(403, body(IMAGE_LOCKED), "Picture"), "Pictures unlock after a Safe deposit or a credits top-up.");
 });

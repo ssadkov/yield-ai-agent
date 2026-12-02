@@ -125,14 +125,14 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
         }
       } else {
         // No wallet: a few free advisor requests a day (src/lib/credits/trial.ts), never uncensored.
-        if (uncensored) return refuse(401, "Connect a Solana wallet to use Open chat.");
+        if (uncensored) return refuse(401, "Connect a wallet (Aptos or Solana) and sign once to use Open chat.");
         let trial: Awaited<ReturnType<typeof visitorTrial>>;
         try {
           trial = await visitorTrial(request);
         } catch {
           return refuse(503, "Credit ledger unavailable");
         }
-        if (!trial) return refuse(401, "Connect a Solana wallet to chat.");
+        if (!trial) return refuse(401, "Connect a wallet (Aptos or Solana) and sign once to chat.");
         if (!trial.state.allowed) {
           return refuse(429, trial.state.reason === "daily_cap" ? TRIAL_CAP_REACHED : TRIAL_USED_UP);
         }
