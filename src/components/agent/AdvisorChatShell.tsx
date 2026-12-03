@@ -288,7 +288,15 @@ export function AdvisorChatShell() {
       advisor: loadChatHistory("advisor"),
       free: loadChatHistory("free"),
     });
-    setMode(loadPreferredChatMode());
+    // `?chat=open` (the "any topic" link in yieldai.app's chat panel) opens Open chat directly.
+    const linked = new URLSearchParams(window.location.search).get("chat");
+    if (linked === "open" || linked === "advisor") {
+      const next: ChatMode = linked === "open" ? "free" : "advisor";
+      savePreferredChatMode(next);
+      setMode(next);
+    } else {
+      setMode(loadPreferredChatMode());
+    }
     setPreferredModel(loadPreferredOpenChatModel());
     setHydrated(true);
   }, []);

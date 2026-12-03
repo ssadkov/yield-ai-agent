@@ -16,7 +16,7 @@ export type ImageGateDeps = {
 export type ImageGateResult = { ok: true; wallet: string } | { ok: false; status: number; error: string };
 
 /** The sentences the chat shows as they are, so they are written for people. */
-export const IMAGE_SIGN_IN_REQUIRED = "Connect a Solana wallet and sign once to create pictures.";
+export const IMAGE_SIGN_IN_REQUIRED = "Connect a wallet (Aptos or Solana) and sign once to create pictures.";
 export const IMAGE_OUT_OF_CREDITS = `A picture costs $${IMAGE_PRICE_USD}. Top up AI credits to continue.`;
 export const IMAGE_LOCKED = "Pictures unlock after a Safe deposit or a credits top-up.";
 export const LEDGER_UNAVAILABLE = "Credit ledger unavailable";
