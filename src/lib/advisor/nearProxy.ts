@@ -7,6 +7,7 @@ import {
 } from "@/lib/advisor/e2ee";
 import { ADVISOR_MODELS, IMAGE_MODEL, type AttestableModel } from "@/lib/advisor/models";
 import type { VerifiedModelAttestation } from "@nearai/inference-sdk";
+import { ed25519 } from "@noble/curves/ed25519";
 import { sessionHeaders } from "@/lib/credits/client";
 import { parseUsage, type TokenUsage } from "@/lib/advisor/usage";
 import { checkNearDeployment, DeploymentNotRecognised, type DeploymentCheck } from "@/lib/advisor/nearDeployment";
@@ -390,6 +391,8 @@ export async function streamChatCompletion(options: {
 
 export type AnswerProof = {
   verified: boolean;
+  /** Not fully verified, but the answer itself is signed by the attested enclave (request hash unmatched). */
+  answerSigned?: boolean;
   /** provider_tee: signed inside the model's TEE by the attested signer. */
   signatureKind?: string;
   signer?: string;
@@ -407,6 +410,35 @@ export type AnswerProof = {
  * and that the signer is the model whose attestation we verified before encrypting. Signature
  * records expire after about an hour, so this runs right after the answer.
  */
+const REQUEST_UNMATCHED =
+  "The answer is signed by the attested enclave, but its request hash does not match what this browser sent: NEAR AI's gateway now changes the encrypted request before the model sees it (since 2026-12-03).";
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = bytes.slice().buffer as ArrayBuffer;
+  const digest = await crypto.subtle.digest("SHA-256", copy);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const hexBytes = (hex: string) => Uint8Array.from((hex.replace(/^0x/, "").match(/../g) ?? []).map((h) => Number.parseInt(h, 16)));
+
+/**
+ * The part of NEAR's check that still holds when only the request hash differs: the signed text
+ * names the model we asked for and the exact response bytes we received, and its ed25519 signature
+ * is valid for the attested signer (the caller already matched signer to attestation).
+ */
+async function checkAnswerSignedByEnclave(
+  signature: { signedText: string; signature: string; signer: { signingAddress: string; signingAlgo: string } },
+  item: CompletionEvidence
+): Promise<void> {
+  const [model, , responseHash, ...rest] = signature.signedText.split(":");
+  const requested = (JSON.parse(new TextDecoder().decode(item.requestBody)) as { model?: string }).model;
+  if (rest.length > 0 || !model || model !== requested) throw new Error("Signed text names a different model");
+  if (responseHash !== (await sha256Hex(item.responseBody))) throw new Error("Signed response hash does not match the answer received");
+  if (signature.signer.signingAlgo !== "ed25519") throw new Error("Unexpected signing algorithm");
+  const ok = ed25519.verify(hexBytes(signature.signature), new TextEncoder().encode(signature.signedText), hexBytes(signature.signer.signingAddress));
+  if (!ok) throw new Error("Answer signature is invalid");
+}
+
 export async function verifyAnswer(attested: AttestedModel, evidence: CompletionEvidence[]): Promise<AnswerProof> {
   const last = evidence[evidence.length - 1];
   const base: AnswerProof = {
@@ -423,22 +455,34 @@ export async function verifyAnswer(attested: AttestedModel, evidence: Completion
     const client = new AttestationClient({ baseUrl: `${window.location.origin}${PROXY}/v1` });
     let kind = "";
     let signer = "";
+    let requestUnmatched = false;
     for (const item of evidence) {
       const signature = await client.fetchCompletionSignature({ completionId: item.completionId, signingAlgo: "ed25519" });
       const attestation = attested.verifiedAttestations.find(
         (v) => v.signer.signingAddress.toLowerCase() === signature.signer.signingAddress.toLowerCase()
       );
       if (!attestation) throw new Error("Signer does not match the attested model");
-      verifyModelResponse({
-        requestBody: item.requestBody,
-        responseBody: item.responseBody,
-        signature,
-        attestation,
-      });
+      try {
+        verifyModelResponse({
+          requestBody: item.requestBody,
+          responseBody: item.responseBody,
+          signature,
+          attestation,
+        });
+      } catch (error) {
+        // Since 2026-12-03 NEAR's gateway changes the encrypted request before the model sees it, so
+        // the enclave signs a request hash this browser cannot reproduce. Everything else is still
+        // checked here: same model, the exact response bytes, a valid signature by the attested key.
+        if (!/payload_mismatch/.test(error instanceof Error ? error.message : String(error))) throw error;
+        await checkAnswerSignedByEnclave(signature, item);
+        requestUnmatched = true;
+      }
       kind = signature.kind;
       signer = signature.signer.signingAddress;
     }
-    return { ...base, verified: true, signatureKind: kind, signer };
+    return requestUnmatched
+      ? { ...base, verified: false, answerSigned: true, signatureKind: kind, signer, error: REQUEST_UNMATCHED }
+      : { ...base, verified: true, signatureKind: kind, signer };
   } catch (error) {
     return { ...base, error: error instanceof Error ? error.message : String(error) };
   }
