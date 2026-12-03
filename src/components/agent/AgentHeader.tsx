@@ -99,7 +99,7 @@ export function AgentHeader({
             <h1 className="truncate text-[15px] font-semibold tracking-tight">
               Yield <span className="text-primary">AI</span>
             </h1>
-            <p className="hidden text-[11px] text-muted-foreground sm:block">Your yield pays for your private AI</p>
+            <p className="hidden text-[11px] text-muted-foreground sm:block">Private AI for your on-chain yield</p>
           </div>
         </div>
 

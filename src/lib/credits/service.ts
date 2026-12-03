@@ -1,7 +1,7 @@
 /**
  * Server-side credit operations shared by the routes and the NEAR AI proxy.
  */
-import { computeBalance, questionsFor, usdToCredits, type CreditBalance } from "./ledger.ts";
+import { computeBalance, questionsFor, SAFE_YIELD_PAYS_FOR_AI, usdToCredits, type CreditBalance } from "./ledger.ts";
 import { INTENTS_ASSETS, SOLANA_USDC_ASSET } from "../agent/intentsAssets.ts";
 import { clientIp, guestKey, trialLimits, trialState, type TrialState } from "./trial.ts";
 import {
@@ -32,9 +32,6 @@ async function safeOrNull(wallet: string, scanFees = false): Promise<SafeSummary
     return null;
   }
 }
-
-/** Whether the Solana Safe's performance fee is spent on AI. Off since 2026-12-03. */
-export const SAFE_YIELD_PAYS_FOR_AI = false;
 
 /** The wallet's AI budget from its Safe yield; 0 when the Safe cannot be read right now. */
 export async function yieldBudgetUsd(wallet: string): Promise<number> {

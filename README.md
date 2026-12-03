@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="Yield AI Agent: your yield pays for your private AI" width="820">
+<img src="docs/assets/banner.png" alt="Yield AI Agent: private AI for your on-chain yield" width="820">
 
 # 🤖 Yield AI Agent
 
-### Your yield pays for your private AI.
+### Private AI for your on-chain yield.
 
-A chat advisor that only you and a verified NEAR AI enclave can read 🔒, an on-chain account that earns on your USDC 💸,<br>
-and a meter that turns the fee on what you earn into AI credits ⚡
+A chat advisor that only you and a verified NEAR AI enclave can read 🔒, and an on-chain account that earns on your USDC 💸.<br>
+AI credits come from a free monthly allowance, Yield AI Boost and top-ups in any token ⚡
 
 [![Live demo](https://img.shields.io/badge/live_demo-yieldai.app%2Fagent-34d399?style=for-the-badge)](https://yieldai.app/agent)
 [![Demo video](https://img.shields.io/badge/demo_video-2%3A15-111827?style=for-the-badge&logo=x)](https://x.com/ssadkov/status/2121723876988305573)
@@ -54,7 +54,7 @@ On top of that, good private inference is not free, and a subscription is one mo
 - **A private chat.** Your browser verifies the model's TEE attestation, then encrypts every message to a key that only exists inside that enclave on NEAR AI Cloud. Our server forwards ciphertext and adds the API key. The browser also checks that the enclave runs NEAR AI's own published setup, so a machine we (or anyone) rented with other code would not get the key.
 - **An account that earns.** A Solana Safe (program [`yie1Jjq6…`](https://solscan.io/account/yie1Jjq6y3rjsiGkgMYnwTveSgpSrSh4n41JHRNyBih)) that only your wallet can move funds out of. It puts USDC into Kamino. You can fund it from 10 networks through NEAR Intents.
 - **An agent that proposes and never signs.** The model reads live rates and your balances through tools and proposes a plan. The browser checks every transaction byte by byte against what you asked for before your wallet sees it.
-- **AI that the yield pays for.** The Safe program takes a performance fee on Kamino gains only (2000 bps on chain, read on 2026-11-13). That fee is your AI budget. Everyone also gets a small free allowance, and credits can be bought with any listed token.
+- **AI credits.** One credit is $0.01 of NEAR AI usage. Everyone gets a small free allowance each month, Yield AI Boost participants spend the credits Boost earns them, and credits can be bought with any listed token. The Safe program takes a performance fee on Kamino gains only (2000 bps on chain, read on 2026-11-13); since 2026-12-03 that fee no longer funds AI credits (`SAFE_YIELD_PAYS_FOR_AI` in `src/lib/credits/ledger.ts`).
 
 ### The loop in one picture
 

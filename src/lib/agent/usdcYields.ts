@@ -1,4 +1,5 @@
 import { SAFE_PERFORMANCE_FEE_BPS, SAFE_PERFORMANCE_FEE_PCT } from "./fees.ts";
+import { SAFE_YIELD_PAYS_FOR_AI } from "../credits/ledger.ts";
 /**
  * USDC yields across the destinations a Yield AI Safe can deposit into now.
  * Server-side only: it calls the Solana Safe API (and, when enabled, the main app's API).
@@ -128,7 +129,7 @@ export function normalizeKamino(body: unknown): UsdcYield[] {
       risk: "Lending and private-credit risk of the Kamino vault; smart-contract risk. Withdrawals depend on vault liquidity.",
       caveats: [
         "Variable rate published by Kamino; it changes daily.",
-        `Yield AI takes ${SAFE_PERFORMANCE_FEE_PCT}% of the realized gain on exit, and that fee becomes the user's AI credits; not included in the rate.`,
+        `Yield AI takes ${SAFE_PERFORMANCE_FEE_PCT}% of the realized gain on exit, ${SAFE_YIELD_PAYS_FOR_AI ? ", and that fee becomes the user's AI credits" : ""}; not included in the rate.`,
         "Network fees not included.",
       ],
       source: String(b.source ?? "Kamino API"),

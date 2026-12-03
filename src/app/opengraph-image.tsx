@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 /** The card X, Telegram and others show for a link to the app. */
-export const alt = "Yield AI Agent: your yield pays for your private AI";
+export const alt = "Yield AI Agent: private AI for your on-chain yield";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -34,10 +34,10 @@ export default function OpengraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 84, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>
-            Your yield pays for
+            Private AI for
           </div>
           <div style={{ display: "flex", fontSize: 84, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2, color: "#7fb0ff" }}>
-            your private AI.
+            your on-chain yield.
           </div>
           <div style={{ display: "flex", marginTop: 28, fontSize: 32, color: "#b6c3d6" }}>
             An advisor nobody but you can read, not even us.

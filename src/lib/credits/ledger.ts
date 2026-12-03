@@ -19,6 +19,13 @@
  * 2027-05-17 (first Season 3 credits lapse) a long-time user's balance reads slightly low. Fix before then.
  */
 
+/**
+ * Whether the Solana Safe's performance fee is spent on AI (pool 3 above). Off since 2026-12-03:
+ * the fee is still taken on-chain, but AI credits come from Boost, the free allowance and purchases.
+ * Page copy, the advisor's knowledge and its tools read this flag, so turning it on restores them.
+ */
+export const SAFE_YIELD_PAYS_FOR_AI = false;
+
 /** Dollars of NEAR AI usage per AI credit. */
 export const CREDIT_USD = 0.01;
 

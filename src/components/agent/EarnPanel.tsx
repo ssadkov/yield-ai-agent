@@ -20,6 +20,7 @@ import type { SafeSummary } from "@/lib/agent/safeSummary";
 import { AnyChainDeposit } from "@/components/agent/AnyChainDeposit";
 import { TickingNumber } from "@/components/agent/TickingNumber";
 import { TOKENS_PER_USD, TYPICAL_REQUEST_USD } from "@/lib/advisor/aiPool";
+import { SAFE_YIELD_PAYS_FOR_AI } from "@/lib/credits/ledger";
 
 const SECONDS_PER_YEAR = 365 * 24 * 3600;
 
@@ -115,7 +116,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 /**
  * One card for the owner's money: what earns, what was earned, Deposit and Withdraw.
- * The Solana Safe is how it works (owner-only vault; its fee on the gain is the AI budget), so its
+ * The Solana Safe is how it works (owner-only vault with a performance fee on the gain), so its
  * address and the per-leg buttons sit under "Details". Every transaction comes from the Solana
  * Safe API and is checked in this browser before the wallet signs it (src/lib/agent/safePlans.ts).
  */
@@ -345,7 +346,7 @@ export function EarnPanel() {
         <>
           <p className="mt-3 text-[26px] font-semibold tabular-nums tracking-tight">${usd(total)}</p>
           <p className="text-[13px] text-muted-foreground">earned +${usd(s.kamino.gainUsdc, 6)}</p>
-          {feeRate > 0 ? (
+          {SAFE_YIELD_PAYS_FOR_AI && feeRate > 0 ? (
             <div className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5">
               <p className="text-[12px] text-muted-foreground">AI tokens your yield has paid for</p>
               <TickingNumber
@@ -375,10 +376,14 @@ export function EarnPanel() {
         </>
       ) : (
         <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-          Kamino lending, withdraw anytime. You keep the keys; the fee on what you earn pays for your private AI
-          {perThousandRequests > 0
-            ? `: every $1,000 here buys ≈ ${perThousandRequests.toLocaleString("en-US")} requests a month.`
-            : "."}
+          {SAFE_YIELD_PAYS_FOR_AI
+            ? <>
+                Kamino lending, withdraw anytime. You keep the keys; the fee on what you earn pays for your private AI
+                {perThousandRequests > 0
+                  ? `: every $1,000 here buys ≈ ${perThousandRequests.toLocaleString("en-US")} requests a month.`
+                  : "."}
+              </>
+            : `Kamino lending, withdraw anytime. You keep the keys${feeText ? `; Yield AI takes ${feeText} of what you earn` : ""}.`}
         </p>
       )}
 
@@ -476,7 +481,7 @@ export function EarnPanel() {
 
           <div className="mt-4 rounded-xl border border-border/70 px-3 py-2.5 text-[13px]">
             <p className="font-medium">Flexible · Kamino · {apyText}</p>
-            <p className="text-muted-foreground">Withdraw anytime{feeText ? ` · ${feeText} fee on the gain pays for your AI` : ""}.</p>
+            <p className="text-muted-foreground">Withdraw anytime{feeText ? ` · ${feeText} fee on the gain${SAFE_YIELD_PAYS_FOR_AI ? " pays for your AI" : ""}` : ""}.</p>
           </div>
 
           {source === "wallet" ? (
