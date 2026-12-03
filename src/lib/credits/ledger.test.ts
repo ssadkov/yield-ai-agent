@@ -1,7 +1,7 @@
 // Run with `pnpm test` (Node's built-in runner; Node 22.18+ strips the types).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeBalance, estimateRequestUsd, monthKey, purchaseAmountUnits } from "./ledger.ts";
+import { computeBalance, estimateRequestUsd, monthKey, purchaseAmountUnits, questionsFor, usdToCredits } from "./ledger.ts";
 
 test("purchase amounts: any cents from $1 to $50", () => {
   assert.deepEqual(purchaseAmountUnits(1), { usd: 1, units: "1000000" });
@@ -85,4 +85,32 @@ test("unspent Safe yield adds to what is available", () => {
 test("helpers", () => {
   assert.equal(monthKey(now), "2026-11");
   assert.ok(Math.abs(estimateRequestUsd(900) - 0.00145) < 1e-12);
+});
+
+test("earned Boost credits are spent after the free allowance and before purchases", () => {
+  const b = computeBalance({
+    freeMonthlyUsd: 0.05,
+    earnedUsd: 2.06,
+    purchasedUsd: 1,
+    spendByMonth: [
+      { month: "2026-11", usd: 0.05 },
+      { month: "2026-12", usd: 0.07 },
+    ],
+    now: new Date("2026-12-03T12:00:00Z"),
+  });
+  // December: 0.05 free, 0.02 from Boost credits; purchases untouched.
+  assert.equal(b.freeLeftUsd, 0);
+  assert.ok(Math.abs(b.earnedLeftUsd - 2.04) < 1e-12);
+  assert.equal(b.purchasedLeftUsd, 1);
+  assert.ok(Math.abs(b.availableUsd - 3.04) < 1e-12);
+});
+
+test("credits: one per cent, rounded down", () => {
+  assert.equal(usdToCredits(2.06), 206);
+  assert.equal(usdToCredits(2.0399), 203);
+  assert.equal(usdToCredits(0.07), 7);
+  assert.equal(usdToCredits(-1), 0);
+  assert.equal(usdToCredits(Number.NaN), 0);
+  assert.equal(questionsFor(2.04, 0.002), 1020);
+  assert.equal(questionsFor(1, 0), 0);
 });

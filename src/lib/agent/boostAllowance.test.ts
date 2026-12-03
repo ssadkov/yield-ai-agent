@@ -1,26 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { boostMonthlyUsd } from "./aptosAgent.ts";
 import { parseBoostAccount } from "./aptosAgent.ts";
 
-const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
-
-test("allowance is 30 days of the current Grain rate", () => {
-  const state = parseBoostAccount(JSON.parse(readFileSync(new URL("./fixtures/boost-account.json", import.meta.url), "utf8")));
+test("Boost AI credits are read from the account answer", () => {
+  const state = parseBoostAccount({
+    data: {
+      owner: "0x56ff2fc971deecd286314fe99b8ffd6a5e72e62eacdc46ae9b234c5282985f97",
+      eligible: true,
+      grainPerDay: 0.1225,
+      aiCredits: 206.72,
+      aiCreditsPerDay: 12.25,
+      aiCreditsNextExpiry: "2027-05-17T00:00:00.000Z",
+      byAgent: [],
+    },
+  });
   assert.ok(state);
-  // $1,510.90 at 3% on own capital: ≈ $0.124 a day, ≈ $3.73 a month. Not the campaign-wide grainTotal.
-  near(boostMonthlyUsd(state.boost.grainPerDay, 1), state.boost.grainPerDay * 30);
-  assert.ok(boostMonthlyUsd(state.boost.grainPerDay, 1) > 3.7 && boostMonthlyUsd(state.boost.grainPerDay, 1) < 3.8);
+  assert.equal(state.boost.aiCredits, 206.72);
+  assert.equal(state.boost.aiCreditsPerDay, 12.25);
+  assert.equal(state.boost.aiCreditsNextExpiry, "2027-05-17T00:00:00.000Z");
 });
 
-test("share scales it and 0 turns it off", () => {
-  near(boostMonthlyUsd(0.1, 0.5), 1.5);
-  assert.equal(boostMonthlyUsd(0.1, 0), 0);
+test("an API from before credits gives none", () => {
+  const state = parseBoostAccount({ data: { owner: "0x1", eligible: true, byAgent: [] } });
+  assert.ok(state);
+  assert.equal(state.boost.aiCredits, 0);
+  assert.equal(state.boost.aiCreditsNextExpiry, null);
 });
 
-test("no Grain, no allowance", () => {
-  assert.equal(boostMonthlyUsd(0, 1), 0);
-  assert.equal(boostMonthlyUsd(Number.NaN, 1), 0);
-  assert.equal(boostMonthlyUsd(-1, 1), 0);
+test("garbage never becomes negative credits", () => {
+  const state = parseBoostAccount({ data: { owner: "0x1", aiCredits: -5, aiCreditsPerDay: "abc", byAgent: [] } });
+  assert.ok(state);
+  assert.equal(state.boost.aiCredits, 0);
+  assert.equal(state.boost.aiCreditsPerDay, 0);
 });
