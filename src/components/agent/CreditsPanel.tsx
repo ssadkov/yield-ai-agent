@@ -238,7 +238,7 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
                 {view && view.earned > 0
                   ? ` · Boost ${credits(view.earnedLeft)} of ${credits(view.earned)} earned${view.perDay > 0 ? `, +${credits(view.perDay)} a day` : ""}`
                   : ""}
-                {solanaWallet ? ` · from your Safe yield ${credits(view?.yieldLeft ?? usdAsCredits(balance?.yieldLeftUsd))}` : ""}
+                {(view?.yieldLeft ?? 0) > 0 ? ` · from your Safe yield ${credits(view?.yieldLeft ?? 0)}` : ""}
                 {(view?.purchasedLeft ?? usdAsCredits(balance?.purchasedLeftUsd)) > 0
                   ? ` · bought ${credits(view?.purchasedLeft ?? usdAsCredits(balance?.purchasedLeftUsd))}`
                   : ""}

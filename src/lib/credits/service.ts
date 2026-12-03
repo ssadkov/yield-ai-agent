@@ -33,6 +33,9 @@ async function safeOrNull(wallet: string, scanFees = false): Promise<SafeSummary
   }
 }
 
+/** Whether the Solana Safe's performance fee is spent on AI. Off since 2026-12-03. */
+export const SAFE_YIELD_PAYS_FOR_AI = false;
+
 /** The wallet's AI budget from its Safe yield; 0 when the Safe cannot be read right now. */
 export async function yieldBudgetUsd(wallet: string): Promise<number> {
   return (await safeOrNull(wallet))?.aiBudgetUsdc ?? 0;
@@ -122,7 +125,9 @@ async function balanceFrom(wallet: string, safe: SafeSummary | null): Promise<Cr
   return computeBalance({
     freeMonthlyUsd: freeMonthlyUsd(),
     earnedUsd: boost?.earnedUsd ?? 0,
-    yieldUsd: safe?.aiBudgetUsdc ?? 0,
+    // Not drawn on for now (decided 2026-12-03): the Safe's yield stays the user's. Set back to
+    // `safe?.aiBudgetUsdc ?? 0` to let the performance fee pay for AI again.
+    yieldUsd: SAFE_YIELD_PAYS_FOR_AI ? (safe?.aiBudgetUsdc ?? 0) : 0,
     purchasedUsd: purchased,
     spendByMonth: spend,
     now: new Date(),
