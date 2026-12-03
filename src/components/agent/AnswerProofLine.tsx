@@ -58,13 +58,19 @@ export function AnswerProofLine({
         onClick={() => setOpen((value) => !value)}
         className={[
           "-my-1 py-1 text-left",
-          proof.verified ? "text-emerald-600 hover:underline dark:text-emerald-400" : "text-danger hover:underline",
+          proof.verified
+            ? "text-emerald-600 hover:underline dark:text-emerald-400"
+            : proof.answerSigned
+              ? "text-amber-600 hover:underline dark:text-amber-400"
+              : "text-danger hover:underline",
         ].join(" ")}
         aria-expanded={open}
       >
         {proof.verified
           ? `✓ Signed inside the attested TEE by ${short(proof.signer ?? "")} · checked in your browser`
-          : `✗ Signature not verified: ${proof.error ?? "unknown error"}`}
+          : proof.answerSigned
+            ? `✓ Answer signed inside the attested TEE by ${short(proof.signer ?? "")} · one check unavailable`
+            : `✗ Signature not verified: ${proof.error ?? "unknown error"}`}
       </button>
       {open ? (
         <div className="panel-popover mt-1.5 space-y-2 rounded-lg p-2.5 text-muted-foreground">
@@ -108,7 +114,7 @@ export function AnswerProofLine({
               Your messages were locked in this browser with a key that exists only inside that enclave. Our server passed on scrambled text and added the API key.
             </Check>
             <Check
-              ok={proof.verified}
+              ok={proof.verified ? true : proof.answerSigned ? null : false}
               detail={
                 proof.verified
                   ? `${proof.signatureKind} signature by ${short(proof.signer ?? "")} over ${requests} request${requests === 1 ? "" : "s"}`
@@ -117,7 +123,9 @@ export function AnswerProofLine({
             >
               {proof.verified
                 ? "This answer was signed inside the same enclave, over the exact bytes sent and received. Nothing was changed on the way."
-                : "The signature on this answer did not check out. Treat the answer as unverified."}
+                : proof.answerSigned
+                  ? "This answer was signed inside the same enclave, over the exact bytes your browser received. The matching check on your question is not possible right now: since 3 December NEAR AI’s gateway repackages the encrypted request before it reaches the enclave. Your question stays encrypted to the enclave’s key either way."
+                  : "The signature on this answer did not check out. Treat the answer as unverified."}
             </Check>
           </ul>
 
