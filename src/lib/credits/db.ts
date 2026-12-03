@@ -274,3 +274,26 @@ export async function advanceFeeScan(safe: string, fromCursor: string | null, to
   );
   return updated.length > 0;
 }
+
+/**
+ * Average cost of one question over the last 30 days, all wallets: one question is a burst of
+ * requests (a tool call adds one) from the same wallet, split where the gap exceeds 20 seconds.
+ * Null without enough data.
+ */
+export async function averageQuestionUsd(): Promise<{ usd: number; questions: number } | null> {
+  const db = await ready();
+  const [row] = rows(
+    await db`with r as (
+               select created_at, coalesce(cost_usd, estimated_usd) as usd,
+                      lag(created_at) over (partition by wallet order by created_at) as prev
+               from advisor_usage
+               where created_at > now() - interval '30 days'
+             )
+             select coalesce(sum(usd), 0) as usd,
+                    count(*) filter (where prev is null or created_at - prev > interval '20 seconds') as questions
+             from r`
+  );
+  const questions = Number(row?.questions ?? 0);
+  const usd = Number(row?.usd ?? 0);
+  return questions >= 20 && usd > 0 ? { usd: usd / questions, questions } : null;
+}

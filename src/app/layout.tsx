@@ -11,7 +11,7 @@ import "./globals.css";
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
-const TITLE = "Yield AI Agent: your yield pays for your private AI";
+const TITLE = "Yield AI Agent: private AI for your on-chain yield";
 const DESCRIPTION =
   "A private AI advisor in a verified TEE on NEAR AI Cloud, an on-chain account that earns on your USDC, and deposits from any chain through NEAR Intents.";
 

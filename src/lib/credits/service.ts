@@ -1,10 +1,11 @@
 /**
  * Server-side credit operations shared by the routes and the NEAR AI proxy.
  */
-import { computeBalance, type CreditBalance } from "./ledger.ts";
+import { computeBalance, questionsFor, SAFE_YIELD_PAYS_FOR_AI, usdToCredits, type CreditBalance } from "./ledger.ts";
 import { INTENTS_ASSETS, SOLANA_USDC_ASSET } from "../agent/intentsAssets.ts";
 import { clientIp, guestKey, trialLimits, trialState, type TrialState } from "./trial.ts";
 import {
+  averageQuestionUsd,
   trialUsageToday,
   listPurchases,
   purchasedUsd,
@@ -18,7 +19,7 @@ import { loadSafeSummary } from "../agent/safeSummary.server.ts";
 import type { SafeSummary } from "../agent/safeSummary.ts";
 import { DEFAULT_ADVISOR_MODEL } from "../advisor/models.ts";
 import { TYPICAL_REQUEST_USD } from "../advisor/aiPool.ts";
-import { boostAllowanceUsd } from "./boostAllowance.server.ts";
+import { boostCredits, type BoostCredits } from "./boostAllowance.server.ts";
 import { isAptosAddress } from "../agent/aptosAgent.ts";
 
 /** The wallet's Safe, or null when it cannot be read right now. */
@@ -49,7 +50,8 @@ function safeDepositUsdc(safe: SafeSummary | null): number {
 export async function openChatUnlocked(wallet: string): Promise<boolean> {
   if ((await purchasedUsd(wallet)) > 0) return true;
   if (safeDepositUsdc(await safeOrNull(wallet)) > 0) return true;
-  return Boolean((await boostAllowanceUsd(wallet))?.eligible);
+  const boost = await boostCredits(wallet);
+  return Boolean(boost && (boost.eligible || boost.earnedCredits >= 1));
 }
 
 export const ONE_CLICK = "https://1click.chaindefuser.com/v0";
@@ -116,11 +118,13 @@ export async function walletBalance(wallet: string): Promise<CreditBalance> {
 }
 
 async function balanceFrom(wallet: string, safe: SafeSummary | null): Promise<CreditBalance> {
-  const [purchased, spend, boost] = await Promise.all([purchasedUsd(wallet), spendByMonth(wallet), boostAllowanceUsd(wallet)]);
+  const [purchased, spend, boost] = await Promise.all([purchasedUsd(wallet), spendByMonth(wallet), boostCredits(wallet)]);
   return computeBalance({
-    // Boost participants get the larger of the two monthly allowances, not both.
-    freeMonthlyUsd: Math.max(freeMonthlyUsd(), boost?.monthlyUsd ?? 0),
-    yieldUsd: safe?.aiBudgetUsdc ?? 0,
+    freeMonthlyUsd: freeMonthlyUsd(),
+    earnedUsd: boost?.earnedUsd ?? 0,
+    // Not drawn on for now (decided 2026-12-03): the Safe's yield stays the user's. Set back to
+    // `safe?.aiBudgetUsdc ?? 0` to let the performance fee pay for AI again.
+    yieldUsd: SAFE_YIELD_PAYS_FOR_AI ? (safe?.aiBudgetUsdc ?? 0) : 0,
     purchasedUsd: purchased,
     spendByMonth: spend,
     now: new Date(),
@@ -147,6 +151,36 @@ export async function advisorModelPrice(): Promise<ModelPrice | null> {
   }
 }
 
+/** Until there is enough history: about two typical requests (one answer, one tool round). */
+const FALLBACK_QUESTION_USD = 2 * TYPICAL_REQUEST_USD;
+let questionCache: { at: number; usd: number } | null = null;
+
+/** Measured average cost of one question (cached an hour), or the fallback. */
+export async function questionUsd(): Promise<number> {
+  if (questionCache && Date.now() - questionCache.at < 60 * 60_000) return questionCache.usd;
+  const measured = await averageQuestionUsd().catch(() => null);
+  const usd = measured?.usd ?? FALLBACK_QUESTION_USD;
+  questionCache = { at: Date.now(), usd };
+  return usd;
+}
+
+/** The balance in AI credits (one cent each), as both this app and the yieldai.app dashboard show it. */
+export function creditsView(balance: CreditBalance, boost: BoostCredits | null, perQuestionUsd: number) {
+  return {
+    available: usdToCredits(balance.availableUsd),
+    freeMonthly: usdToCredits(balance.freeMonthlyUsd),
+    freeLeft: usdToCredits(balance.freeLeftUsd),
+    earned: usdToCredits(balance.earnedUsd),
+    earnedLeft: usdToCredits(balance.earnedLeftUsd),
+    yieldLeft: usdToCredits(balance.yieldLeftUsd),
+    purchasedLeft: usdToCredits(Math.max(0, balance.purchasedLeftUsd)),
+    perDay: boost ? Math.floor(boost.perDayCredits) : 0,
+    nextExpiry: boost?.nextExpiry ?? null,
+    questions: questionsFor(balance.availableUsd, perQuestionUsd),
+    questionUsd: perQuestionUsd,
+  };
+}
+
 /** What the available dollars buy on the primary model: output tokens, or typical advisor requests. */
 export function estimateRemaining(availableUsd: number, price: ModelPrice | null) {
   return {
@@ -165,19 +199,32 @@ export async function walletSummary(wallet: string): Promise<{
   remaining: ReturnType<typeof estimateRemaining>;
   /** Whether Open chat is unlocked: USDC in the Safe, a credited purchase, or Boost eligibility. */
   openChat: boolean;
-  /** Yield AI Boost on Aptos: the owner it was checked for and the monthly allowance it gives. */
-  boost: { owner: string; eligible: boolean; monthlyUsd: number } | null;
+  /** Yield AI Boost on Aptos: the owner it was checked for and the credits it earned. */
+  boost: BoostCredits | null;
+  /** The balance in AI credits: what people see here and on the yieldai.app dashboard. */
+  credits: ReturnType<typeof creditsView>;
 }> {
   // Billed costs first, so usage totals and the balance read the same numbers.
   await reconcileCosts().catch(() => 0);
   const safe = await safeOrNull(wallet, true);
-  const [balance, purchases, usage, price, boost] = await Promise.all([
+  const [balance, purchases, usage, price, boost, perQuestion] = await Promise.all([
     balanceFrom(wallet, safe),
     listPurchases(wallet),
     usageTotals(wallet),
     advisorModelPrice(),
-    boostAllowanceUsd(wallet),
+    boostCredits(wallet),
+    questionUsd(),
   ]);
-  const openChat = purchases.some((p) => p.credited) || safeDepositUsdc(safe) > 0 || Boolean(boost?.eligible);
-  return { balance, purchases, usage, price, remaining: estimateRemaining(balance.availableUsd, price), openChat, boost };
+  const openChat =
+    purchases.some((p) => p.credited) || safeDepositUsdc(safe) > 0 || Boolean(boost && (boost.eligible || boost.earnedCredits >= 1));
+  return {
+    balance,
+    purchases,
+    usage,
+    price,
+    remaining: estimateRemaining(balance.availableUsd, price),
+    openChat,
+    boost,
+    credits: creditsView(balance, boost, perQuestion),
+  };
 }

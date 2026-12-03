@@ -32,6 +32,14 @@ function usd(value: number): string {
   return value >= 0.1 ? `$${value.toFixed(2)}` : `$${value.toFixed(4)}`;
 }
 
+/** "206" — whole AI credits, one cent of usage each; never with a "$". */
+function credits(value: number): string {
+  return Math.max(0, Math.floor(value)).toLocaleString("en-US");
+}
+
+/** Dollars as credits when the server predates `credits` (one cent each, rounded down). */
+const usdAsCredits = (value: number | undefined) => Math.floor(Math.max(0, value ?? 0) * 100 + 1e-9);
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -176,6 +184,7 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
   };
 
   const balance = state.balance;
+  const view = state.credits;
   return (
     <div className="mx-3.5 mb-1.5 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-[12.5px] leading-relaxed sm:mx-5">
       {!wallet ? (
@@ -185,7 +194,7 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
             : state.trial
               ? "Today's free tries are used. "
               : ""}
-          Connect a Solana wallet for ${(state.freeMonthlyUsd ?? 0).toFixed(2)} of private AI free every month.
+          Connect a wallet for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month (more with Yield AI Boost).
         </p>
       ) : !signedInAs || !state.signedIn ? (
         // Signing is only asked for when it buys something: the trial covers the first requests.
@@ -200,13 +209,13 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
             >
               {busy === "signin" ? "Sign…" : "Sign once"}
             </button>{" "}
-            for ${(state.freeMonthlyUsd ?? 0).toFixed(2)} of private AI every month, Open chat and top-ups.
+            for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month, your Boost credits, Open chat and top-ups.
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-muted-foreground">
-              {state.trial ? "Today's free tries are used. " : ""}Sign once with your wallet to keep chatting: $
-              {(state.freeMonthlyUsd ?? 0).toFixed(2)} of private AI free every month.
+              {state.trial ? "Today's free tries are used. " : ""}Sign once with your wallet to keep chatting: {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every
+              month, plus your Boost credits.
             </span>
             <button
               type="button"
@@ -222,13 +231,17 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              AI credits: <strong>{usd(balance?.availableUsd ?? 0)}</strong>
+              AI credits: <strong>{credits(view?.available ?? usdAsCredits(balance?.availableUsd))}</strong>
               <span className="text-muted-foreground">
                 {" "}
-                · free left {usd(balance?.freeLeftUsd ?? 0)}
-                {state.boost?.eligible ? ` (Boost: 30 days of your Grain, $${state.boost.monthlyUsd.toFixed(2)} a month)` : ""}
-                {solanaWallet ? ` · from your Safe yield ${usd(balance?.yieldLeftUsd ?? 0)}` : ""} · bought{" "}
-                {usd(Math.max(0, balance?.purchasedLeftUsd ?? 0))}
+                · free this month {credits(view?.freeLeft ?? usdAsCredits(balance?.freeLeftUsd))}
+                {view && view.earned > 0
+                  ? ` · Boost ${credits(view.earnedLeft)} of ${credits(view.earned)} earned${view.perDay > 0 ? `, +${credits(view.perDay)} a day` : ""}`
+                  : ""}
+                {(view?.yieldLeft ?? 0) > 0 ? ` · from your Safe yield ${credits(view?.yieldLeft ?? 0)}` : ""}
+                {(view?.purchasedLeft ?? usdAsCredits(balance?.purchasedLeftUsd)) > 0
+                  ? ` · bought ${credits(view?.purchasedLeft ?? usdAsCredits(balance?.purchasedLeftUsd))}`
+                  : ""}
               </span>
               <button
                 type="button"
@@ -256,17 +269,15 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
                   : undefined
               }
             >
-              {state.remaining
-                ? `≈ ${state.remaining.typicalRequests.toLocaleString("en-US")} requests${
-                    state.remaining.outputTokens !== null
-                      ? ` or ${state.remaining.outputTokens.toLocaleString("en-US")} output tokens`
-                      : ""
-                  } left`
-                : null}
+              {view
+                ? `≈ ${view.questions.toLocaleString("en-US")} questions left (1 credit = $0.01 of AI usage)`
+                : state.remaining
+                  ? `≈ ${state.remaining.typicalRequests.toLocaleString("en-US")} requests left`
+                  : null}
               {state.usage
                 ? ` · this month: ${state.usage.month.requests} requests, ${(
                     state.usage.month.promptTokens + state.usage.month.completionTokens
-                  ).toLocaleString("en-US")} tokens, ${usd(state.usage.month.usd)}`
+                  ).toLocaleString("en-US")} tokens, ${credits(usdAsCredits(state.usage.month.usd))} credits`
                 : null}
             </p>
           ) : null}
@@ -329,12 +340,12 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
                   ? "Quoting…"
                   : amount === null
                     ? `Enter $${MIN_PURCHASE_USD}–$${MAX_PURCHASE_USD}`
-                    : `Get ${usd(amount)} of credits`}
+                    : `Get ${credits(usdAsCredits(amount))} credits for ${usd(amount)}`}
               </button>
               {quote ? (
                 <div className="rounded-lg border border-border/70 bg-background/70 p-2">
                   <p>
-                    Pay <strong>{quote.amountInFormatted} {quote.asset.symbol}</strong> → {usd(quote.amountUsd)} of credits via NEAR
+                    Pay <strong>{quote.amountInFormatted} {quote.asset.symbol}</strong> → {credits(usdAsCredits(quote.amountUsd))} AI credits via NEAR
                     Intents 1-Click. Refunds go to {quote.refundTo.slice(0, 6)}…{quote.refundTo.slice(-4)}.
                   </p>
                   {walletPays ? (

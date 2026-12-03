@@ -155,6 +155,8 @@ export type CreditsState = {
   paymentAssets?: PaymentAsset[];
   balance?: {
     freeLeftUsd: number;
+    earnedUsd?: number;
+    earnedLeftUsd?: number;
     yieldLeftUsd: number;
     purchasedLeftUsd: number;
     availableUsd: number;
@@ -165,8 +167,10 @@ export type CreditsState = {
   trial?: { requestsLeft: number; requestsPerDay: number } | null;
   /** Open chat is unlocked: USDC in the wallet's Safe or any credited purchase. */
   openChat?: boolean;
-  /** Yield AI Boost on Aptos for the signed-in wallet: eligible owners get 30 days of their Grain a month. */
-  boost?: { owner: string; eligible: boolean; grainPerDay?: number; monthlyUsd: number } | null;
+  /** Yield AI Boost on Aptos for the signed-in wallet: AI credits earned (one per cent of Grain, from Season 3). */
+  boost?: { owner: string; eligible: boolean; earnedCredits: number; perDayCredits: number; nextExpiry: string | null } | null;
+  /** The balance in AI credits (one cent of usage each), the same number the yieldai.app dashboard shows. */
+  credits?: CreditsView;
   /** Requests, tokens and dollars, this UTC month and all time (tokens from the proxy's metering). */
   usage?: { month: UsageTotals; total: UsageTotals };
   /** NEAR AI public price of the primary advisor model, $ per 1M tokens. */
@@ -174,6 +178,21 @@ export type CreditsState = {
   /** What `availableUsd` buys on that model. */
   remaining?: { model: string; outputTokens: number | null; typicalRequests: number; typicalRequestUsd: number };
   error?: string;
+};
+
+export type CreditsView = {
+  available: number;
+  freeMonthly: number;
+  freeLeft: number;
+  earned: number;
+  earnedLeft: number;
+  yieldLeft: number;
+  purchasedLeft: number;
+  perDay: number;
+  nextExpiry: string | null;
+  /** About how many questions `available` pays for, at the measured average cost of one. */
+  questions: number;
+  questionUsd: number;
 };
 
 export type UsageTotals = {

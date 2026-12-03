@@ -1,4 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
+import { SAFE_YIELD_PAYS_FOR_AI } from "../credits/ledger.ts";
 import { formatTxSummary, parseSignatureInput, type TxSummary } from "../agent/explainTx.ts";
 import { safeAddress } from "../agent/solanaSafe.ts";
 import { fetchAptosAgent, formatAptosAgentForTool } from "../agent/aptosAgent.ts";
@@ -10,7 +11,7 @@ export const ADVISOR_TOOLS = [
     function: {
       name: "get_my_account",
       description:
-        "The user's connected Solana wallet and Yield AI Safe: wallet USDC and SOL, Safe USDC idle and in Kamino, what it earned, and the AI budget its yield pays for. Call for any question about the user's balance, wallet, account or what to do with their money.",
+        "The user's connected Solana wallet and Yield AI Safe: wallet USDC and SOL, Safe USDC idle and in Kamino, and what it earned. Call for any question about the user's balance, wallet, account or what to do with their money.",
       parameters: {
         type: "object",
         properties: {},
@@ -317,7 +318,9 @@ async function myAccount(): Promise<string> {
     s.exists && s.safe
       ? `Yield AI Safe ${shortAddress(s.safe)}: ${usdcText(s.kamino.valueUsdc)} USDC in Kamino (deposited ${usdcText(s.kamino.principalUsdc)}, earned ${usdcText(s.kamino.gainUsdc)}), ${usdcText(s.idleUsdc)} USDC idle (not earning).`
       : "No Yield AI Safe yet: the first deposit from the wallet creates it (two signatures: create, then Kamino).",
-    `Performance fee: ${s.performanceFeeBps / 100}% of the gain; it is the user's AI budget from yield, so far $${usdcText(s.aiBudgetUsdc ?? 0)}.`,
+    SAFE_YIELD_PAYS_FOR_AI
+      ? `Performance fee: ${s.performanceFeeBps / 100}% of the gain; it is the user's AI budget from yield, so far ${usdcText(s.aiBudgetUsdc ?? 0)}.`
+      : `Performance fee: ${s.performanceFeeBps / 100}% of the gain, taken by Yield AI; it does not pay for AI credits.`,
     "Actions are on the Earn card: Deposit (from this wallet, or any chain or token via NEAR Intents), Put it to work (idle → Kamino), Withdraw.",
   ].join("\n");
 }

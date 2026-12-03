@@ -39,6 +39,10 @@ export type AptosAgentState = {
     paidToDateUsd: number;
     accruedUnpaidUsd: number;
     lastPayoutAt: string | null;
+    /** AI credits earned in Boost and still valid (Season 3 on: one per cent of Grain). */
+    aiCredits: number;
+    aiCreditsPerDay: number;
+    aiCreditsNextExpiry: string | null;
   };
 };
 
@@ -88,19 +92,11 @@ export function parseBoostAccount(json: unknown): AptosAgentState | null {
       paidToDateUsd: num(data.paidToDate),
       accruedUnpaidUsd: num(data.accruedUnpaid),
       lastPayoutAt: str(data.lastPayoutAt),
+      aiCredits: Math.max(0, num(data.aiCredits)),
+      aiCreditsPerDay: Math.max(0, num(data.aiCreditsPerDay)),
+      aiCreditsNextExpiry: str(data.aiCreditsNextExpiry),
     },
   };
-}
-
-/** Days of Boost Grain a Boost participant gets as AI credits each month. */
-export const BOOST_ALLOWANCE_DAYS = 30;
-
-/**
- * Monthly AI allowance for a Grain rate in USD a day (`grainPerDay`: the current season's rate on
- * own capital), times `share`. Not `grainTotal`, which is the whole campaign since 2026-09-07.
- */
-export function boostMonthlyUsd(grainPerDay: number, share = 1): number {
-  return Number.isFinite(grainPerDay) && grainPerDay > 0 && share > 0 ? grainPerDay * BOOST_ALLOWANCE_DAYS * share : 0;
 }
 
 /** `base` is "" in the browser (same origin as yieldai.app) or the main app's origin on the server. */
