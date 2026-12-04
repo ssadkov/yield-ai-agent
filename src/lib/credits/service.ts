@@ -10,11 +10,12 @@ import {
   listPurchases,
   purchasedUsd,
   setUsageCost,
-  spendByMonth,
+  spendByDay,
   unpricedUsage,
   usageTotals,
   type Purchase,
 } from "./db.ts";
+import { holdsBadge } from "./badges.server.ts";
 import { loadSafeSummary } from "../agent/safeSummary.server.ts";
 import type { SafeSummary } from "../agent/safeSummary.ts";
 import { DEFAULT_ADVISOR_MODEL } from "../advisor/models.ts";
@@ -63,6 +64,12 @@ export const PAYMENT_ASSETS = INTENTS_ASSETS;
 export function freeMonthlyUsd(): number {
   const value = Number(process.env.ADVISOR_FREE_USD_PER_MONTH ?? "0.05");
   return Number.isFinite(value) && value >= 0 ? value : 0.05;
+}
+
+/** Daily free allowance for Yield AI badge holders, in place of the monthly one: 10 credits a day (decided 2026-12-04). */
+export function badgeFreeDailyUsd(): number {
+  const value = Number(process.env.ADVISOR_BADGE_FREE_USD_PER_DAY ?? "0.1");
+  return Number.isFinite(value) && value >= 0 ? value : 0.1;
 }
 
 /** Where purchases are paid to: USDC on Solana at `CREDITS_RECEIVER` unless configured otherwise. */
@@ -118,15 +125,21 @@ export async function walletBalance(wallet: string): Promise<CreditBalance> {
 }
 
 async function balanceFrom(wallet: string, safe: SafeSummary | null): Promise<CreditBalance> {
-  const [purchased, spend, boost] = await Promise.all([purchasedUsd(wallet), spendByMonth(wallet), boostCredits(wallet)]);
+  const [purchased, spend, boost, badge] = await Promise.all([
+    purchasedUsd(wallet),
+    spendByDay(wallet),
+    boostCredits(wallet),
+    holdsBadge(wallet),
+  ]);
   return computeBalance({
     freeMonthlyUsd: freeMonthlyUsd(),
+    freeDailyUsd: badge ? badgeFreeDailyUsd() : 0,
     earnedUsd: boost?.earnedUsd ?? 0,
     // Not drawn on for now (decided 2026-12-03): the Safe's yield stays the user's. Set back to
     // `safe?.aiBudgetUsdc ?? 0` to let the performance fee pay for AI again.
     yieldUsd: SAFE_YIELD_PAYS_FOR_AI ? (safe?.aiBudgetUsdc ?? 0) : 0,
     purchasedUsd: purchased,
-    spendByMonth: spend,
+    spendByDay: spend,
     now: new Date(),
   });
 }
@@ -168,7 +181,11 @@ export async function questionUsd(): Promise<number> {
 export function creditsView(balance: CreditBalance, boost: BoostCredits | null, perQuestionUsd: number) {
   return {
     available: usdToCredits(balance.availableUsd),
-    freeMonthly: usdToCredits(balance.freeMonthlyUsd),
+    /** Free credits per period (`freePeriod`): a day for badge holders, else a month. */
+    freeAllowance: usdToCredits(balance.freeAllowanceUsd),
+    freePeriod: balance.freePeriod,
+    /** Older dashboards read this; same number as `freeAllowance`. */
+    freeMonthly: usdToCredits(balance.freeAllowanceUsd),
     freeLeft: usdToCredits(balance.freeLeftUsd),
     earned: usdToCredits(balance.earnedUsd),
     earnedLeft: usdToCredits(balance.earnedLeftUsd),

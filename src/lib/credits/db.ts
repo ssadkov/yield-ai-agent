@@ -6,7 +6,7 @@
  * Holds no prompts or answers: wallets, NEAR AI inference ids with their cost, and 1-Click purchases.
  */
 import { neon } from "@neondatabase/serverless";
-import { monthKey, type MonthSpend } from "./ledger.ts";
+import { monthKey, type DaySpend } from "./ledger.ts";
 
 type Sql = ReturnType<typeof neon>;
 
@@ -148,14 +148,15 @@ export async function trialUsageToday(guest: string): Promise<{ guestRequests: n
   return { guestRequests: Number(row?.mine ?? 0), allGuestsUsd: Number(row?.usd ?? 0) };
 }
 
-export async function spendByMonth(wallet: string): Promise<MonthSpend[]> {
+/** The wallet's spend per UTC day (the ledger groups days into months where the monthly allowance applies). */
+export async function spendByDay(wallet: string): Promise<DaySpend[]> {
   const db = await ready();
   const result = rows(
-    await db`select to_char(date_trunc('month', created_at at time zone 'UTC'), 'YYYY-MM') as month,
+    await db`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day,
                     sum(coalesce(cost_usd, estimated_usd)) as usd
              from advisor_usage where wallet = ${wallet} group by 1`
   );
-  return result.map((r) => ({ month: String(r.month), usd: Number(r.usd) }));
+  return result.map((r) => ({ day: String(r.day), usd: Number(r.usd) }));
 }
 
 export async function purchasedUsd(wallet: string): Promise<number> {

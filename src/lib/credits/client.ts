@@ -151,6 +151,8 @@ export type CreditsState = {
   signedIn?: boolean;
   wallet?: string;
   freeMonthlyUsd?: number;
+  /** Free allowance per UTC day for Yield AI badge holders (replaces the monthly one for them). */
+  badgeFreeDailyUsd?: number;
   purchasesEnabled?: boolean;
   paymentAssets?: PaymentAsset[];
   balance?: {
@@ -182,6 +184,9 @@ export type CreditsState = {
 
 export type CreditsView = {
   available: number;
+  /** Free credits per `freePeriod`: a day for Yield AI badge holders, else a month. */
+  freeAllowance?: number;
+  freePeriod?: "day" | "month";
   freeMonthly: number;
   freeLeft: number;
   earned: number;

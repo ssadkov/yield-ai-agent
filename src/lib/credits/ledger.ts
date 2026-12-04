@@ -5,14 +5,15 @@
  * dashboard's Boost card and this ledger show the same number.
  *
  * Sources, in the order they are spent:
- * 1. a monthly free allowance funded by the staked AI pool;
+ * 1. a free allowance funded by the staked AI pool: monthly, or daily for Yield AI badge holders
+ *    (from `BADGE_DAILY_FROM`; each UTC day on its own);
  * 2. AI credits earned in Yield AI Boost (Season 3 on: one per cent of Grain, each lapsing six months
  *    after the hour that earned it; counted by yieldai.app's Boost API);
  * 3. the wallet's own Safe yield: the performance fee the Safe program has taken (realized) and accrued on its Kamino
  *    gain (collected on exit, so it is granted before it is realized);
  * 4. credits bought through NEAR Intents 1-Click.
  * Spending is the real NEAR AI cost of each request (or an estimate until billing reports it).
- * Only what a month spends above the free allowance draws on earned Boost credits, then yield, then
+ * Only what a month (a day, for badge holders) spends above the free allowance draws on earned Boost credits, then yield, then
  * purchases, so paid credits are used last.
  *
  * Known gap: earned credits drop out after six months while spending is counted for all time, so from
@@ -39,10 +40,17 @@ export function questionsFor(availableUsd: number, questionUsd: number): number 
   return questionUsd > 0 && availableUsd > 0 ? Math.floor(availableUsd / questionUsd) : 0;
 }
 
-export type MonthSpend = { month: string; usd: number };
+/** Spend of one UTC day, "YYYY-MM-DD". */
+export type DaySpend = { day: string; usd: number };
+
+/** First UTC day badge holders get the daily allowance (decided 2026-12-04); earlier days count by month. */
+export const BADGE_DAILY_FROM = "2026-12-04";
 
 export type CreditBalance = {
   freeMonthlyUsd: number;
+  /** The free allowance that applies now: per UTC day for badge holders, else per UTC month. */
+  freePeriod: "day" | "month";
+  freeAllowanceUsd: number;
   freeLeftUsd: number;
   /** Boost AI credits earned and still valid, in dollars. */
   earnedUsd: number;
@@ -55,6 +63,11 @@ export type CreditBalance = {
   availableUsd: number;
 };
 
+/** "YYYY-MM-DD" in UTC. */
+export function dayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 /** "YYYY-MM" in UTC. */
 export function monthKey(date: Date): string {
   return date.toISOString().slice(0, 7);
@@ -62,26 +75,42 @@ export function monthKey(date: Date): string {
 
 export function computeBalance(input: {
   freeMonthlyUsd: number;
+  /** Daily free allowance for a badge holder; 0 or absent: the monthly one applies. */
+  freeDailyUsd?: number;
+  /** First day the daily allowance applies; days before it count by month. Default `BADGE_DAILY_FROM`. */
+  dailyFrom?: string;
   /** Boost AI credits earned and still valid, in dollars (credits × CREDIT_USD). */
   earnedUsd?: number;
   /** Accrued performance fee on the wallet's Safe yield, in dollars. */
   yieldUsd?: number;
   purchasedUsd: number;
-  spendByMonth: readonly MonthSpend[];
+  spendByDay: readonly DaySpend[];
   now: Date;
 }): CreditBalance {
-  const { freeMonthlyUsd, purchasedUsd, spendByMonth, now } = input;
+  const { freeMonthlyUsd, purchasedUsd, spendByDay, now } = input;
   const yieldUsd = Math.max(0, input.yieldUsd ?? 0);
   const earnedUsd = Math.max(0, input.earnedUsd ?? 0);
+  const freeDaily = Math.max(0, input.freeDailyUsd ?? 0);
+  const from = input.dailyFrom ?? BADGE_DAILY_FROM;
+  const today = dayKey(now);
   const current = monthKey(now);
+  const daily = freeDaily > 0 && today >= from;
   let paidUsed = 0;
   let spentThisMonth = 0;
-  for (const row of spendByMonth) {
+  let spentToday = 0;
+  const byMonth = new Map<string, number>();
+  for (const row of spendByDay) {
     const usd = Math.max(0, row.usd);
-    paidUsed += Math.max(0, usd - freeMonthlyUsd);
-    if (row.month === current) spentThisMonth += usd;
+    const month = row.day.slice(0, 7);
+    if (month === current) spentThisMonth += usd;
+    if (row.day === today) spentToday += usd;
+    if (daily && row.day >= from) paidUsed += Math.max(0, usd - freeDaily);
+    else byMonth.set(month, (byMonth.get(month) ?? 0) + usd);
   }
-  const freeLeft = Math.max(0, freeMonthlyUsd - spentThisMonth);
+  for (const usd of byMonth.values()) paidUsed += Math.max(0, usd - freeMonthlyUsd);
+  const freeLeft = daily
+    ? Math.max(0, freeDaily - spentToday)
+    : Math.max(0, freeMonthlyUsd - (byMonth.get(current) ?? 0));
   const fromEarned = Math.min(paidUsed, earnedUsd);
   const earnedLeft = earnedUsd - fromEarned;
   const afterEarned = paidUsed - fromEarned;
@@ -90,6 +119,8 @@ export function computeBalance(input: {
   const purchasedLeft = purchasedUsd - (afterEarned - fromYield);
   return {
     freeMonthlyUsd,
+    freePeriod: daily ? "day" : "month",
+    freeAllowanceUsd: daily ? freeDaily : freeMonthlyUsd,
     freeLeftUsd: freeLeft,
     earnedUsd,
     earnedLeftUsd: earnedLeft,

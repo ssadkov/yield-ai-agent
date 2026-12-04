@@ -1,7 +1,7 @@
 // Run with `pnpm test` (Node's built-in runner; Node 22.18+ strips the types).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeBalance, estimateRequestUsd, monthKey, purchaseAmountUnits, questionsFor, usdToCredits } from "./ledger.ts";
+import { computeBalance, dayKey, estimateRequestUsd, monthKey, purchaseAmountUnits, questionsFor, usdToCredits } from "./ledger.ts";
 
 test("purchase amounts: any cents from $1 to $50", () => {
   assert.deepEqual(purchaseAmountUnits(1), { usd: 1, units: "1000000" });
@@ -20,7 +20,7 @@ test("purchase amounts: any cents from $1 to $50", () => {
 const now = new Date("2026-11-11T10:00:00Z");
 
 test("new wallet gets the free allowance only", () => {
-  const b = computeBalance({ freeMonthlyUsd: 0.05, purchasedUsd: 0, spendByMonth: [], now });
+  const b = computeBalance({ freeMonthlyUsd: 0.05, purchasedUsd: 0, spendByDay: [], now });
   assert.equal(b.freeLeftUsd, 0.05);
   assert.equal(b.availableUsd, 0.05);
 });
@@ -29,7 +29,7 @@ test("free allowance is used before purchased credits", () => {
   const b = computeBalance({
     freeMonthlyUsd: 0.05,
     purchasedUsd: 1,
-    spendByMonth: [{ month: "2026-11", usd: 0.03 }],
+    spendByDay: [{ day: "2026-11-01", usd: 0.03 }],
     now,
   });
   assert.equal(b.purchasedLeftUsd, 1);
@@ -41,9 +41,9 @@ test("spend above the allowance comes from purchases, each month on its own", ()
   const b = computeBalance({
     freeMonthlyUsd: 0.05,
     purchasedUsd: 1,
-    spendByMonth: [
-      { month: "2026-10", usd: 0.25 },
-      { month: "2026-11", usd: 0.1 },
+    spendByDay: [
+      { day: "2026-10-01", usd: 0.25 },
+      { day: "2026-11-01", usd: 0.1 },
     ],
     now,
   });
@@ -54,7 +54,7 @@ test("spend above the allowance comes from purchases, each month on its own", ()
 });
 
 test("overspent wallet has nothing available", () => {
-  const b = computeBalance({ freeMonthlyUsd: 0, purchasedUsd: 0.1, spendByMonth: [{ month: "2026-11", usd: 0.2 }], now });
+  const b = computeBalance({ freeMonthlyUsd: 0, purchasedUsd: 0.1, spendByDay: [{ day: "2026-11-01", usd: 0.2 }], now });
   assert.equal(b.availableUsd, 0);
   assert.ok(b.purchasedLeftUsd < 0);
 });
@@ -65,9 +65,9 @@ test("Safe yield pays before purchased credits", () => {
     freeMonthlyUsd: 0.05,
     yieldUsd: 0.15,
     purchasedUsd: 1,
-    spendByMonth: [
-      { month: "2026-10", usd: 0.25 },
-      { month: "2026-11", usd: 0.1 },
+    spendByDay: [
+      { day: "2026-10-01", usd: 0.25 },
+      { day: "2026-11-01", usd: 0.1 },
     ],
     now,
   });
@@ -77,7 +77,7 @@ test("Safe yield pays before purchased credits", () => {
 });
 
 test("unspent Safe yield adds to what is available", () => {
-  const b = computeBalance({ freeMonthlyUsd: 0.05, yieldUsd: 3.4, purchasedUsd: 0, spendByMonth: [], now });
+  const b = computeBalance({ freeMonthlyUsd: 0.05, yieldUsd: 3.4, purchasedUsd: 0, spendByDay: [], now });
   assert.ok(Math.abs(b.availableUsd - 3.45) < 1e-12);
   assert.equal(b.yieldLeftUsd, 3.4);
 });
@@ -92,9 +92,9 @@ test("earned Boost credits are spent after the free allowance and before purchas
     freeMonthlyUsd: 0.05,
     earnedUsd: 2.06,
     purchasedUsd: 1,
-    spendByMonth: [
-      { month: "2026-11", usd: 0.05 },
-      { month: "2026-12", usd: 0.07 },
+    spendByDay: [
+      { day: "2026-11-01", usd: 0.05 },
+      { day: "2026-12-01", usd: 0.07 },
     ],
     now: new Date("2026-12-03T12:00:00Z"),
   });
@@ -113,4 +113,39 @@ test("credits: one per cent, rounded down", () => {
   assert.equal(usdToCredits(Number.NaN), 0);
   assert.equal(questionsFor(2.04, 0.002), 1020);
   assert.equal(questionsFor(1, 0), 0);
+});
+
+test("badge holders get a daily allowance from BADGE_DAILY_FROM, each day on its own", () => {
+  const b = computeBalance({
+    freeMonthlyUsd: 0.05,
+    freeDailyUsd: 0.1,
+    dailyFrom: "2026-12-04",
+    earnedUsd: 1,
+    purchasedUsd: 0,
+    spendByDay: [
+      { day: "2026-12-01", usd: 0.08 }, // before the switch: monthly, 0.03 above
+      { day: "2026-12-04", usd: 0.15 }, // 0.05 above the day's 0.10
+      { day: "2026-12-05", usd: 0.04 }, // today, within it
+    ],
+    now: new Date("2026-12-05T09:00:00Z"),
+  });
+  assert.equal(b.freePeriod, "day");
+  assert.equal(b.freeAllowanceUsd, 0.1);
+  assert.ok(Math.abs(b.freeLeftUsd - 0.06) < 1e-12);
+  assert.ok(Math.abs(b.earnedLeftUsd - 0.92) < 1e-12);
+  assert.ok(Math.abs(b.availableUsd - 0.98) < 1e-12);
+  assert.ok(Math.abs(b.spentThisMonthUsd - 0.27) < 1e-12);
+});
+
+test("without a badge the monthly allowance still applies", () => {
+  const b = computeBalance({
+    freeMonthlyUsd: 0.05,
+    freeDailyUsd: 0,
+    purchasedUsd: 0,
+    spendByDay: [{ day: "2026-12-05", usd: 0.02 }],
+    now: new Date("2026-12-05T09:00:00Z"),
+  });
+  assert.equal(b.freePeriod, "month");
+  assert.ok(Math.abs(b.freeLeftUsd - 0.03) < 1e-12);
+  assert.equal(dayKey(new Date("2026-12-05T23:59:59Z")), "2026-12-05");
 });

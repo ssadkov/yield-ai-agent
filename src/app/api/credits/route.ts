@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { creditsEnabled } from "@/lib/credits/db";
-import { PAYMENT_ASSETS, freeMonthlyUsd, purchaseDestination, visitorTrial, walletSummary } from "@/lib/credits/service";
+import { PAYMENT_ASSETS, badgeFreeDailyUsd, freeMonthlyUsd, purchaseDestination, visitorTrial, walletSummary } from "@/lib/credits/service";
 import { SESSION_HEADER, walletFromSession } from "@/lib/credits/session";
 
 /** GET /agent/api/credits — whether credits are on, and the signed-in wallet's balance and purchases. */
@@ -15,6 +15,7 @@ export async function GET(request: Request) {
   const base = {
     enabled: true,
     freeMonthlyUsd: freeMonthlyUsd(),
+    badgeFreeDailyUsd: badgeFreeDailyUsd(),
     purchasesEnabled: purchaseDestination() !== null,
     paymentAssets: PAYMENT_ASSETS,
   };

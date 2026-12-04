@@ -194,7 +194,7 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
             : state.trial
               ? "Today's free tries are used. "
               : ""}
-          Connect a wallet for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month (more with Yield AI Boost).
+          Connect a wallet for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month{state.badgeFreeDailyUsd ? `, or ${credits(usdAsCredits(state.badgeFreeDailyUsd))} a day with a Yield AI badge` : ""} (more with Yield AI Boost).
         </p>
       ) : !signedInAs || !state.signedIn ? (
         // Signing is only asked for when it buys something: the trial covers the first requests.
@@ -209,13 +209,13 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
             >
               {busy === "signin" ? "Sign…" : "Sign once"}
             </button>{" "}
-            for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month, your Boost credits, Open chat and top-ups.
+            for {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every month{state.badgeFreeDailyUsd ? `, or ${credits(usdAsCredits(state.badgeFreeDailyUsd))} a day with a Yield AI badge` : ""}, your Boost credits, Open chat and top-ups.
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-muted-foreground">
               {state.trial ? "Today's free tries are used. " : ""}Sign once with your wallet to keep chatting: {credits(usdAsCredits(state.freeMonthlyUsd))} free AI credits every
-              month, plus your Boost credits.
+              month{state.badgeFreeDailyUsd ? ` (${credits(usdAsCredits(state.badgeFreeDailyUsd))} a day with a Yield AI badge)` : ""}, plus your Boost credits.
             </span>
             <button
               type="button"
@@ -234,7 +234,7 @@ export function CreditsPanel({ onState }: { onState?: (state: CreditsState | nul
               AI credits: <strong>{credits(view?.available ?? usdAsCredits(balance?.availableUsd))}</strong>
               <span className="text-muted-foreground">
                 {" "}
-                · free this month {credits(view?.freeLeft ?? usdAsCredits(balance?.freeLeftUsd))}
+                · free {view?.freePeriod === "day" ? "today" : "this month"} {credits(view?.freeLeft ?? usdAsCredits(balance?.freeLeftUsd))}
                 {view && view.earned > 0
                   ? ` · Boost ${credits(view.earnedLeft)} of ${credits(view.earned)} earned${view.perDay > 0 ? `, +${credits(view.perDay)} a day` : ""}`
                   : ""}
